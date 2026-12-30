@@ -8,12 +8,14 @@
 <link rel="icon" href="icon.svg">
 <meta name="theme-color" content="#1f4b99">
 <style>
-:root{color-scheme:light;--bg:#eef2f8;--card:#fff;--tx:#14213d;--bd:#b8c4da;--ac:#1f4b99}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1726;--card:#19243a;--tx:#e8edf7;--bd:#3a4a6b;--ac:#4d7fd6}}
+:root{color-scheme:light;--bg:#eef2f8;--card:#fff;--tx:#14213d;--bd:#b8c4da;--ac:#1f4b99;--ln:#1f4b99}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1726;--card:#19243a;--tx:#e8edf7;--bd:#3a4a6b;--ac:#4d7fd6;--ln:#8fb4ff}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,sans-serif}
 main{max-width:520px;margin:auto;padding:16px}
 h1{font-size:1.5rem}
+a{color:var(--ln)}
+small{display:block;margin-top:6px}
 label{display:block;margin-top:12px}
 input,button{font:inherit;width:100%;padding:12px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
 input[type=checkbox]{width:auto;margin-right:8px}
@@ -26,6 +28,7 @@ button:disabled{opacity:.5}
 <main>
 <h1>Subir a GitHub</h1>
 <label>Token<input id="token" type="password" autocomplete="off"></label>
+<small><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Crear un token en GitHub</a>. Elige tus repositorios y da permiso de lectura y escritura en Contents (y en Workflows si subes archivos de .github/workflows).</small>
 <label><input id="guardar" type="checkbox">Recordar el token en este celular</label>
 <label>Repositorio (usuario/nombre)<input id="repo" placeholder="FerKnight/PokedexAPP" autocapitalize="off"></label>
 <label>Rama<input id="rama" value="main" autocapitalize="off"></label>
