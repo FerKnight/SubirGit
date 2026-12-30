@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subir a GitHub</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<meta name="theme-color" content="#1f4b99">
+<style>
+:root{color-scheme:light;--bg:#eef2f8;--card:#fff;--tx:#14213d;--bd:#b8c4da;--ac:#1f4b99}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1726;--card:#19243a;--tx:#e8edf7;--bd:#3a4a6b;--ac:#4d7fd6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+h1{font-size:1.5rem}
+label{display:block;margin-top:12px}
+input,button{font:inherit;width:100%;padding:12px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+input[type=checkbox]{width:auto;margin-right:8px}
+button{margin-top:16px;background:var(--ac);color:#fff;border:0;font-weight:600}
+button:disabled{opacity:.5}
+#log{white-space:pre-wrap;word-break:break-word;margin-top:16px}
+</style>
+</head>
+<body>
+<main>
+<h1>Subir a GitHub</h1>
+<label>Token<input id="token" type="password" autocomplete="off"></label>
+<label><input id="guardar" type="checkbox">Recordar el token en este celular</label>
+<label>Repositorio (usuario/nombre)<input id="repo" placeholder="FerKnight/PokedexAPP" autocapitalize="off"></label>
+<label>Rama<input id="rama" value="main" autocapitalize="off"></label>
+<label>Carpeta de destino (vacía = raíz)<input id="carpeta" autocapitalize="off"></label>
+<label>Archivos<input id="archivos" type="file" multiple></label>
+<label><input id="zip" type="checkbox">Descomprimir los .zip</label>
+<label>Mensaje del commit<input id="mensaje" value="Subida desde el celular"></label>
+<button id="subir">Subir</button>
+<div id="log" role="status"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const campos = ['repo', 'rama', 'carpeta'];
+try {
+  campos.forEach(c => { const v = localStorage.getItem('gh_' + c); if (v !== null) $(c).value = v; });
+  const t = localStorage.getItem('gh_token');
+  if (t) { $('token').value = t; $('guardar').checked = true; }
+} catch (e) {}
+
+$('guardar').onchange = () => { if (!$('guardar').checked) localStorage.removeItem('gh_token'); };
+
+const log = t => $('log').textContent = t;
+
+async function api(repo, ruta, metodo = 'GET', cuerpo) {
+  const r = await fetch(`https://api.github.com/repos/${repo}/${ruta}`, {
+    method: metodo,
+    cache: 'no-store',
+    headers: {
+      Authorization: 'Bearer ' + $('token').value.trim(),
+      Accept: 'application/vnd.github+json'
+    },
+    body: cuerpo && JSON.stringify(cuerpo)
+  });
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    throw new Error(`${r.status} ${e.message || r.statusText} (${ruta})`);
+  }
+  return r.json();
+}
+
+const base64 = blob => new Promise((ok, mal) => {
+  const f = new FileReader();
+  f.onload = () => ok(f.result.split(',')[1] || '');
+  f.onerror = () => mal(f.error);
+  f.readAsDataURL(blob);
+});
+
+async function descomprimir(archivo) {
+  const buf = await archivo.arrayBuffer();
+  const d = new DataView(buf);
+  let fin = buf.byteLength - 22;
+  while (fin >= 0 && d.getUint32(fin, true) !== 0x06054b50) fin--;
+  if (fin < 0) throw new Error(archivo.name + ' no es un zip válido');
+  let p = d.getUint32(fin + 16, true);
+  const salida = [];
+  for (let i = d.getUint16(fin + 10, true); i > 0; i--) {
+    const metodo = d.getUint16(p + 10, true), tam = d.getUint32(p + 20, true);
+    const n = d.getUint16(p + 28, true), extra = d.getUint16(p + 30, true), com = d.getUint16(p + 32, true);
+    const local = d.getUint32(p + 42, true);
+    const nombre = new TextDecoder().decode(new Uint8Array(buf, p + 46, n));
+    p += 46 + n + extra + com;
+    if (nombre.endsWith('/') || nombre.startsWith('__MACOSX/')) continue;
+    if (metodo !== 0 && metodo !== 8) throw new Error('Compresión no admitida en ' + nombre);
+    const inicio = local + 30 + d.getUint16(local + 26, true) + d.getUint16(local + 28, true);
+    let datos = new Blob([new Uint8Array(buf, inicio, tam)]);
+    if (metodo === 8) datos = await new Response(datos.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    salida.push({ ruta: nombre, datos });
+  }
+  // Si todo está dentro de una sola carpeta, se quita esa carpeta.
+  const raiz = salida[0] && salida[0].ruta.split('/')[0] + '/';
+  if (raiz && salida.every(f => f.ruta.startsWith(raiz))) salida.forEach(f => f.ruta = f.ruta.slice(raiz.length));
+  return salida;
+}
+
+$('subir').onclick = async () => {
+  const repo = $('repo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/(\.git)?\/?$/, '');
+  const rama = $('rama').value.trim();
+  const carpeta = $('carpeta').value.trim().replace(/^\/+|\/+$/g, '');
+  const elegidos = [...$('archivos').files];
+  if (!$('token').value || !repo.includes('/') || !rama || !elegidos.length)
+    return log('Rellena token, repositorio, rama y elige al menos un archivo.');
+  $('subir').disabled = true;
+  try {
+    try {
+      campos.forEach(c => localStorage.setItem('gh_' + c, $(c).value));
+      if ($('guardar').checked) localStorage.setItem('gh_token', $('token').value);
+    } catch (e) {}
+
+    let lista = [];
+    for (const a of elegidos) {
+      if ($('zip').checked && a.name.toLowerCase().endsWith('.zip')) lista.push(...await descomprimir(a));
+      else lista.push({ ruta: a.name, datos: a });
+    }
+    lista = lista.filter(f => !f.ruta.split('/').includes('local.properties'));
+    const grande = lista.find(f => f.datos.size > 50 * 1024 * 1024);
+    if (grande) throw new Error(grande.ruta + ' pasa de 50 MB.');
+
+    const ramaUrl = rama.split('/').map(encodeURIComponent).join('/');
+    const ref = await api(repo, 'git/ref/heads/' + ramaUrl);
+    const padre = await api(repo, 'git/commits/' + ref.object.sha);
+
+    const tree = [];
+    for (const [i, f] of lista.entries()) {
+      log(`Subiendo ${i + 1} de ${lista.length}: ${f.ruta}`);
+      const blob = await api(repo, 'git/blobs', 'POST', { content: await base64(f.datos), encoding: 'base64' });
+      tree.push({ path: carpeta ? `${carpeta}/${f.ruta}` : f.ruta, mode: '100644', type: 'blob', sha: blob.sha });
+    }
+
+    log('Creando el commit…');
+    const arbol = await api(repo, 'git/trees', 'POST', { base_tree: padre.tree.sha, tree });
+    const commit = await api(repo, 'git/commits', 'POST', {
+      message: $('mensaje').value.trim() || 'Subida desde el celular',
+      tree: arbol.sha,
+      parents: [ref.object.sha]
+    });
+    await api(repo, 'git/refs/heads/' + ramaUrl, 'PATCH', { sha: commit.sha });
+    log(`Listo: ${lista.length} archivo(s) subidos.`);
+    $('archivos').value = '';
+  } catch (e) {
+    log('No se pudo subir: ' + e.message);
+  } finally {
+    $('subir').disabled = false;
+  }
+};
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
