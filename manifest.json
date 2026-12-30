@@ -1,0 +1,11 @@
+{
+  "name": "Subir a GitHub",
+  "short_name": "Subir",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f1726",
+  "theme_color": "#1f4b99",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
