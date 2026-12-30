@@ -26,14 +26,14 @@ button:disabled{opacity:.5}
 </head>
 <body>
 <main>
-<h1>Subir a GitHub</h1>
+<h1>Subir a GitHub v3</h1>
 <label>Token<input id="token" type="password" autocomplete="off"></label>
 <small><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Crear un token en GitHub</a>. Elige tus repositorios y da permiso de lectura y escritura en Contents (y en Workflows si subes archivos de .github/workflows).</small>
 <label><input id="guardar" type="checkbox">Recordar el token en este celular</label>
 <label>Repositorio (usuario/nombre)<input id="repo" placeholder="FerKnight/PokedexAPP" autocapitalize="off"></label>
 <label>Rama<input id="rama" value="main" autocapitalize="off"></label>
 <label>Carpeta de destino (vacía = raíz)<input id="carpeta" autocapitalize="off"></label>
-<label>Archivos<input id="archivos" type="file" multiple accept="application/*,text/*,font/*,image/*,audio/*,video/*"></label>
+<label>Archivos<input id="archivos" type="file" multiple accept="application/octet-stream,application/x-subidor"></label>
 <label><input id="zip" type="checkbox">Descomprimir los .zip</label>
 <label>Mensaje del commit<input id="mensaje" value="Subida desde el celular"></label>
 <button id="subir">Subir</button>
